@@ -1,0 +1,27 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# --- Salidas del programa (Evita subir facturas generadas) ---
+output/
+facturas/
+modules/__pycache__/
+Carga_Salida/
+
+# --- Excel y Archivos Temporales ---
+# Ignora archivos temporales de Excel (como el ~$ESTRUCTURA... que se ve en tu imagen)
+~$*.xlsx
+*.xlsx.tmp
+
+# --- Configuración y Datos locales ---
+# Si config.ini tiene contraseñas o rutas locales, descomenta la siguiente línea:
+# config.ini
+data/consecutivo.txt
+
+# --- Sistema Operativo ---
+.DS_Store
+Thumbs.db
