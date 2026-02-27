@@ -7,6 +7,9 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
 from datetime import timedelta
 
+from reportlab.platypus import Image
+import os
+
 
 def generar_pdf(ruta_pdf, datos):
 
@@ -23,23 +26,39 @@ def generar_pdf(ruta_pdf, datos):
     elementos = []
 
     # =========================
-    # ENCABEZADO
+    # ENCABEZADO CON LOGO
     # =========================
-    empresa = Paragraph(
-        "Mega rápido<br/>"
+
+    logo_path = "assets/logo.png"
+
+    logo = Image(logo_path, width=70, height=50)
+
+    empresa_texto = Paragraph(
+        "<b>MEGARAPIDO</b><br/>"
         "Calle 11b #11-30<br/>"
         "Barrio las flores<br/>"
         "Tel: 3025142338",
         styles["Normal"]
     )
 
+    empresa_bloque = Table(
+        [[logo, empresa_texto]],
+        colWidths=[80, 270]
+    )
+
+    empresa_bloque.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ]))
+
     titulo = Paragraph(
         "<b><font size=18>FACTURA</font></b>",
         styles["Normal"]
     )
 
-    encabezado = Table([[empresa, titulo]],
-                       colWidths=[350, 200])
+    encabezado = Table(
+        [[empresa_bloque, titulo]],
+        colWidths=[350, 200]
+    )
 
     encabezado.setStyle(TableStyle([
         ("ALIGN", (1, 0), (1, 0), "RIGHT"),
@@ -51,28 +70,34 @@ def generar_pdf(ruta_pdf, datos):
     # =========================
     # DATOS CLIENTE
     # =========================
-    numero_paragraph = Paragraph(
+    numero = Paragraph(
         f"<b><font size=14>{datos['numero']}</font></b>",
         styles["Normal"]
     )
 
     info_data = [
-        ["CLIENTE", datos["cliente"], "N°", numero_paragraph],
-        ["CEDULA", datos["cedula"], "FECHA", datos["fecha_emision"]],
-        ["DIRECCION", datos["direccion"], "VENCIMIENTO", datos["fecha_vencimiento"]],
-        ["TELEFONO", datos["telefono"], "", ""],
+    ["CLIENTE", str(datos["cliente"]).upper(), "N°", numero],
+    ["CEDULA", str(datos["cedula"]).upper(), "FECHA", datos["fecha_emision"]],
+    ["DIRECCION", str(datos["direccion"]).upper(), "VENCIMIENTO", datos["fecha_vencimiento"]],
+    ["TELEFONO", str(datos["telefono"]).upper(), "", ""],
     ]
 
     tabla_info = Table(info_data,
                        colWidths=[90, 230, 120, 110])
 
     tabla_info.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
-        ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+
+    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+    ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+
+    # 🔥 Compactar filas
+    ("TOPPADDING", (0, 0), (-1, -1), 2),
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+
     ]))
 
     elementos.append(tabla_info)
-    elementos.append(Spacer(1, 20))
+    elementos.append(Spacer(1, 19))
 
     # =========================
     # DETALLE FACTURA
@@ -88,8 +113,10 @@ def generar_pdf(ruta_pdf, datos):
         ]
     ]
 
-    tabla_detalle = Table(detalle_data,
-                          colWidths=[40, 240, 80, 90, 90])
+    tabla_detalle = Table(
+        detalle_data,
+        colWidths=[40, 240, 80, 90, 90]
+    )
 
     tabla_detalle.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#4F73B7")),
@@ -103,81 +130,56 @@ def generar_pdf(ruta_pdf, datos):
     elementos.append(Spacer(1, 25))
 
     # =========================
-    # TOTAL DERECHO (REFERENCIA)
+    # TABLA TOTAL + SUSPENSIÓN + PAGO
     # =========================
-    ancho_totales = [250, 150, 140]
+    ancho_total = [250, 150, 140]
+
+    fecha_suspension = datos["fecha_vencimiento"] + timedelta(days=1)
 
     total_data = [
         ["", "Total", f"COP {datos['total']:,.0f}"],
+        ["", "", ""],  # espacio
+        ["", "SUSPENSIÓN A PARTIR DE:", str(fecha_suspension)],
+        ["", "TOTAL A PAGAR:", f"$ {datos['total']:,.2f}"],
     ]
 
-    tabla_total = Table(total_data,
-                        colWidths=ancho_totales)
+    tabla_total = Table(
+        total_data,
+        colWidths=ancho_total
+    )
 
     tabla_total.setStyle(TableStyle([
+
+        # Borde del total
         ("GRID", (1, 0), (2, 0), 0.5, colors.grey),
+
+        # Suspensión
+        ("FONTNAME", (1, 2), (1, 2), "Helvetica-Bold"),
+        ("ALIGN", (1, 2), (2, 2), "RIGHT"),
+
+        # TOTAL A PAGAR
+        ("BACKGROUND", (1, 3), (2, 3), colors.HexColor("#4F73B7")),
+        ("TEXTCOLOR", (1, 3), (2, 3), colors.white),
+        ("FONTNAME", (1, 3), (2, 3), "Helvetica-Bold"),
+        ("FONTSIZE", (1, 3), (2, 3), 14),
+        ("ALIGN", (2, 3), (2, 3), "RIGHT"),
+
+        ("TOPPADDING", (1, 3), (2, 3), 10),
+        ("BOTTOMPADDING", (1, 3), (2, 3), 10),
     ]))
 
     elementos.append(tabla_total)
-    elementos.append(Spacer(1, 15))
-
-    # =========================
-    # SUSPENSIÓN DERECHA
-    # =========================
-    fecha_suspension = datos["fecha_vencimiento"] + timedelta(days=1)
-
-    suspension = Table(
-        [["SUSPENSIÓN A PARTIR DE:", str(fecha_suspension)]],
-        colWidths=[150, 140]
-    )
-
-    suspension.setStyle(TableStyle([
-        ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-        ("FONTNAME", (0, 0), (0, 0), "Helvetica-Bold"),
-    ]))
-
-    elementos.append(suspension)
-    elementos.append(Spacer(1, 15))
-
-    # =========================
-    # TOTAL A PAGAR (MISMO ANCHO)
-    # =========================
-    pago_data = [
-        ["TOTAL A PAGAR:", f"$ {datos['total']:,.2f}"]
-    ]
-
-    tabla_pago = Table(pago_data,
-                       colWidths=ancho_totales[1:])
-
-    tabla_pago.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#4F73B7")),
-        ("TEXTCOLOR", (0, 0), (-1, -1), colors.white),
-        ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 14),
-        ("ALIGN", (1, 0), (1, 0), "RIGHT"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 10),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-        ("TOPPADDING", (0, 0), (-1, -1), 10),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
-    ]))
-
-    elementos.append(tabla_pago)
     elementos.append(Spacer(1, 40))
 
+    
+
     # =========================
-    # FIRMA DERECHA (SIN HTML)
+    # FIRMA IZQUIERDA
     # =========================
-    firma_paragraph = Paragraph(
+    firma = Paragraph(
         "Mega rápido<br/><b>Firma</b>",
         styles["Normal"]
     )
-
-    firma = Table([[firma_paragraph]],
-                   colWidths=[540])
-
-    firma.setStyle(TableStyle([
-        ("ALIGN", (0, 0), (0, 0), "RIGHT"),
-    ]))
 
     elementos.append(firma)
 
