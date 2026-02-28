@@ -1,24 +1,8 @@
-from playwright.sync_api import sync_playwright
 import time
+from playwright.sync_api import sync_playwright
 
 
-def enviar_facturas_masivas(lista_envios, pausa_min=6, pausa_max=12):
-    """
-    lista_envios = [
-        {
-            "telefono": "573001112233",
-            "ruta_pdf": "ruta/al/archivo.pdf",
-            "cliente": "CARLOS MOLINA"
-        },
-        ...
-    ]
-    """
-
-    mensaje_base = (
-        "Hola {cliente} 👋\n"
-        "Adjuntamos su factura correspondiente.\n"
-        "Gracias por su pago oportuno."
-    )
+def enviar_facturas_masivas(lista_envios):
 
     with sync_playwright() as p:
 
@@ -33,78 +17,76 @@ def enviar_facturas_masivas(lista_envios, pausa_min=6, pausa_max=12):
 
         page = context.new_page()
 
-        # =========================
-        # ABRIR WHATSAPP WEB
-        # =========================
+        print("🌐 Abriendo WhatsApp Web...")
         page.goto("https://web.whatsapp.com")
 
-        print("\n👉 Si es la primera vez, escanea el QR.")
-        print("👉 Luego presiona ENTER para continuar.")
-        input()
+        # 🔥 Esperar carga real (chat o QR)
+        try:
+            page.wait_for_selector("div[role='textbox']", timeout=60000)
+        except:
+            print("⚠️ Escanea el QR si aparece...")
+            page.wait_for_selector("div[role='textbox']", timeout=120000)
 
-        # Guardar sesión para no volver a escanear
-        context.storage_state(path="whatsapp_session.json")
+        print("✔ WhatsApp listo\n")
 
-        enviados = 0
+        print(f"📱 Enviando a {len(lista_envios)} clientes...\n")
 
-        # =========================
-        # ENVÍO POR CLIENTE
-        # =========================
-        for envio in lista_envios:
+        for datos in lista_envios:
 
-            telefono = envio["telefono"]
-            ruta_pdf = envio["ruta_pdf"]
-            cliente = envio["cliente"]
+            telefono = datos["telefono"]
+            nombre = datos["cliente"]
+            ruta_pdf = datos["ruta_pdf"]
 
-            mensaje = mensaje_base.format(cliente=cliente)
+            print(f"📤 Enviando a {nombre} — {telefono}")
 
-            print(f"\n📤 Enviando a {cliente} — {telefono}")
-
-            # Abrir chat directo
-            url = f"https://web.whatsapp.com/send?phone={telefono}"
-            page.goto(url)
-
-            time.sleep(8)
-
-            # =========================
-            # ADJUNTAR ARCHIVO
-            # =========================
             try:
-                # Botón clip
-                page.click("span[data-icon='clip']")
+                # =========================
+                # ABRIR CHAT DIRECTO
+                # =========================
+                page.goto(f"https://web.whatsapp.com/send?phone={telefono}")
+
+                page.wait_for_selector("div[role='textbox']", timeout=60000)
 
                 time.sleep(2)
 
-                # Input de archivos
-                page.set_input_files(
-                    "input[type='file']",
-                    ruta_pdf
-                )
+                # =========================
+                # ESCRIBIR MENSAJE
+                # =========================
+                mensaje = f"Hola {nombre} 👋\nAdjuntamos su factura correspondiente."
 
-                time.sleep(3)
-
-                # Escribir mensaje
-                page.keyboard.type(mensaje)
+                caja = page.locator("div[role='textbox']").last
+                caja.click()
+                caja.type(mensaje)
 
                 time.sleep(1)
 
-                # Enviar
+                # =========================
+                # ADJUNTAR ARCHIVO
+                # =========================
+                page.locator("span[data-icon='plus-rounded']").click()
+
+                time.sleep(1)
+
+                with page.expect_file_chooser() as fc:
+                    page.locator("text=Documento").click()
+
+                file_chooser = fc.value
+                file_chooser.set_files(ruta_pdf)
+
+                # 🔥 Esperar vista previa del PDF
+                page.wait_for_selector("span[data-icon='wds-ic-send-filled']", timeout=60000)
+
+                time.sleep(2)
+
+                # =========================
+                # ENVIAR CON ENTER (CLAVE)
+                # =========================
                 page.keyboard.press("Enter")
 
-                enviados += 1
-
-                print("✅ Enviado")
+                time.sleep(4)
 
             except Exception as e:
-                print("❌ Error enviando:", e)
+                print(f"❌ Error enviando: {e}")
 
-            # =========================
-            # PAUSA ANTI-BLOQUEO
-            # =========================
-            import random
-            espera = random.randint(pausa_min, pausa_max)
-            time.sleep(espera)
-
-        print(f"\n🏆 Envío finalizado — {enviados} enviados")
-
+        print("\n🎉 Envío finalizado")
         browser.close()

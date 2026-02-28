@@ -6,14 +6,17 @@ from modules.excel_exporter import exportar_excel
 from modules.carpeta_facturas import crear_carpeta_facturas
 from modules.telefono_utils import formatear_telefono
 from modules.pdf_generator import generar_pdf
+from modules.whatsapp_sender import enviar_facturas_masivas
 
 import os
 
 
 def main():
 
+    print("\n🚀 INICIANDO SISTEMA DE FACTURACIÓN\n")
+
     # =========================
-    # 1. CARGAR CONFIGURACIÓN
+    # 1. CARGAR CONFIG
     # =========================
     config = cargar_config()
 
@@ -35,20 +38,17 @@ def main():
         return
 
     # =========================
-    # 3. OBTENER CICLO
+    # 3. CICLO
     # =========================
     ciclo = str(df["CICLO"].iloc[0]).strip()
 
-    # =========================
-    # 4. CREAR CARPETA FACTURAS
-    # =========================
     ruta_carpeta_facturas = crear_carpeta_facturas(
         salida_facturas,
         ciclo
     )
 
     # =========================
-    # 5. OBTENER CONSECUTIVO
+    # 4. CONSECUTIVO
     # =========================
     consecutivo = obtener_consecutivo(ruta_consecutivo)
 
@@ -59,13 +59,12 @@ def main():
     telefonos_wa = []
 
     # =========================
-    # 6. GENERAR FACTURAS
+    # 5. GENERAR FACTURAS
     # =========================
     for _, fila in df.iterrows():
 
         consecutivo += 1
 
-        # Datos de factura (número + fechas)
         datos_factura = generar_datos_factura(
             consecutivo,
             prefijo,
@@ -76,10 +75,8 @@ def main():
         fecha_emision = datos_factura["fecha_emision"]
         fecha_vencimiento = datos_factura["fecha_vencimiento"]
 
-        # Formatear teléfono para WhatsApp
-        telefono = formatear_telefono(fila["TELEFONO"])
+        telefono_wa = formatear_telefono(fila["TELEFONO"])
 
-        # Nombre del PDF
         nombre_cliente = str(fila["CLIENTE"]).replace(" ", "_")
         nombre_pdf = f"{numero_factura}_{nombre_cliente}.pdf"
 
@@ -89,30 +86,30 @@ def main():
         # GENERAR PDF
         # =========================
         datos_pdf = {
-        "numero": numero_factura,
-        "fecha_emision": fecha_emision,
-        "fecha_vencimiento": fecha_vencimiento,
-        "cliente": fila["CLIENTE"],
-        "cedula": fila["CEDULA"],
-        "direccion": fila["DIRECCION"],
-        "telefono": fila["TELEFONO"],
-        "producto": fila["PRODUCTO"],
-        "cantidad": fila["CANTIDAD"],
-        "tarifa": fila["TARIFA"],
-        "total": fila["TOTAL"]
+            "numero": numero_factura,
+            "fecha_emision": fecha_emision,
+            "fecha_vencimiento": fecha_vencimiento,
+            "cliente": str(fila["CLIENTE"]).upper(),
+            "cedula": str(fila["CEDULA"]),
+            "direccion": str(fila["DIRECCION"]).upper(),
+            "telefono": str(fila["TELEFONO"]),
+            "producto": str(fila["PRODUCTO"]),
+            "cantidad": fila["CANTIDAD"],
+            "tarifa": fila["TARIFA"],
+            "total": fila["TOTAL"]
         }
 
         generar_pdf(ruta_pdf, datos_pdf)
 
-        # Guardar datos para Excel final
+        # Guardar datos
         numeros.append(numero_factura)
         fechas_gen.append(fecha_emision)
         fechas_ven.append(fecha_vencimiento)
         rutas_pdf.append(ruta_pdf)
-        telefonos_wa.append(telefono)
+        telefonos_wa.append(telefono_wa)
 
     # =========================
-    # 7. AGREGAR COLUMNAS
+    # 6. AGREGAR COLUMNAS
     # =========================
     df["NUMERO_FACTURA"] = numeros
     df["FECHA_GENERACION"] = fechas_gen
@@ -121,22 +118,49 @@ def main():
     df["TELEFONO_WHATSAPP"] = telefonos_wa
 
     # =========================
-    # 8. EXPORTAR EXCEL FINAL
+    # 7. EXPORTAR EXCEL FINAL
     # =========================
     archivo_generado = exportar_excel(df, salida_excel)
 
     # =========================
-    # 9. GUARDAR CONSECUTIVO
+    # 8. GUARDAR CONSECUTIVO
     # =========================
     guardar_consecutivo(ruta_consecutivo, consecutivo)
 
+    print("\n📄 Facturación generada correctamente")
+    print(f"📁 Carpeta facturas: {ruta_carpeta_facturas}")
+    print(f"📊 Excel control: {archivo_generado}")
+
     # =========================
-    # 10. RESULTADO
+    # 9. CONFIRMAR ENVÍO WHATSAPP
     # =========================
-    print("\n✅ FACTURACIÓN GENERADA CORRECTAMENTE")
-    print(f"📄 Excel de control: {archivo_generado}")
-    print(f"📁 Carpeta de facturas: {ruta_carpeta_facturas}")
-    print(f"🔢 Último consecutivo usado: {consecutivo}")
+    opcion = input("\n¿Enviar facturas por WhatsApp ahora? (S/N): ")
+
+    if opcion.strip().upper() != "S":
+        print("✔ Proceso finalizado sin envío")
+        return
+
+    # =========================
+    # 10. PREPARAR LISTA ENVÍOS
+    # =========================
+    lista_envios = []
+
+    for _, fila in df.iterrows():
+
+        lista_envios.append({
+            "telefono": fila["TELEFONO_WHATSAPP"].replace("+", ""),
+            "ruta_pdf": fila["RUTA_FACTURA"],
+            "cliente": fila["CLIENTE"]
+        })
+
+    print(f"\n📱 Iniciando envío a {len(lista_envios)} clientes...\n")
+
+    # =========================
+    # 11. ENVIAR POR WHATSAPP
+    # =========================
+    enviar_facturas_masivas(lista_envios)
+
+    print("\n🏆 PROCESO COMPLETADO")
 
 
 if __name__ == "__main__":
