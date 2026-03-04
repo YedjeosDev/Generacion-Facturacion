@@ -1,0 +1,3 @@
+Hola {cliente} 👋
+
+Adjuntamos su factura correspondiente, siga disfrutandos 
