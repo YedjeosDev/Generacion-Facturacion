@@ -20,13 +20,13 @@ def main():
     # =========================
     config = cargar_config()
 
-    ruta_excel        = config["RUTAS"]["excel_entrada"]
-    salida_excel      = config["RUTAS"]["salida_excel"]
-    salida_facturas   = config["RUTAS"]["salida_facturas"]
-    ruta_consecutivo  = config["RUTAS"]["archivo_consecutivo"]
+    ruta_excel       = config["RUTAS"]["excel_entrada"]
+    salida_excel     = config["RUTAS"]["salida_excel"]
+    salida_facturas  = config["RUTAS"]["salida_facturas"]
+    ruta_consecutivo = config["RUTAS"]["archivo_consecutivo"]
 
-    prefijo           = config["FACTURACION"]["prefijo"]
-    dias_vencimiento  = int(config["FACTURACION"]["dias_vencimiento"])
+    prefijo          = config["FACTURACION"]["prefijo"]
+    dias_vencimiento = int(config["FACTURACION"]["dias_vencimiento"])
 
     # =========================
     # 2. LEER EXCEL
@@ -42,21 +42,18 @@ def main():
     # =========================
     ciclo = str(df["CICLO"].iloc[0]).strip()
 
-    ruta_carpeta_facturas = crear_carpeta_facturas(
-        salida_facturas,
-        ciclo
-    )
+    ruta_carpeta_facturas = crear_carpeta_facturas(salida_facturas, ciclo)
 
     # =========================
     # 4. CONSECUTIVO
     # =========================
     consecutivo = obtener_consecutivo(ruta_consecutivo)
 
-    numeros      = []
-    fechas_gen   = []
-    fechas_ven   = []
-    rutas_pdf    = []
-    telefonos_wa = []
+    numeros       = []
+    fechas_gen    = []
+    fechas_ven    = []
+    rutas_pdf     = []
+    telefonos_wa  = []
 
     # =========================
     # 5. GENERAR FACTURAS
@@ -65,14 +62,10 @@ def main():
 
         consecutivo += 1
 
-        datos_factura = generar_datos_factura(
-            consecutivo,
-            prefijo,
-            dias_vencimiento
-        )
+        datos_factura = generar_datos_factura(consecutivo, prefijo, dias_vencimiento)
 
-        numero_factura   = datos_factura["numero"]
-        fecha_emision    = datos_factura["fecha_emision"]
+        numero_factura    = datos_factura["numero"]
+        fecha_emision     = datos_factura["fecha_emision"]
         fecha_vencimiento = datos_factura["fecha_vencimiento"]
 
         telefono_wa    = formatear_telefono(fila["TELEFONO"])
@@ -80,9 +73,6 @@ def main():
         nombre_pdf     = f"{numero_factura}_{nombre_cliente}.pdf"
         ruta_pdf       = os.path.join(ruta_carpeta_facturas, nombre_pdf)
 
-        # =========================
-        # GENERAR PDF
-        # =========================
         datos_pdf = {
             "numero"           : numero_factura,
             "fecha_emision"    : fecha_emision,
@@ -108,10 +98,10 @@ def main():
     # =========================
     # 6. AGREGAR COLUMNAS
     # =========================
-    df["NUMERO_FACTURA"]   = numeros
-    df["FECHA_GENERACION"] = fechas_gen
+    df["NUMERO_FACTURA"]    = numeros
+    df["FECHA_GENERACION"]  = fechas_gen
     df["FECHA_VENCIMIENTO"] = fechas_ven
-    df["RUTA_FACTURA"]     = rutas_pdf
+    df["RUTA_FACTURA"]      = rutas_pdf
     df["TELEFONO_WHATSAPP"] = telefonos_wa
 
     # =========================
@@ -153,8 +143,13 @@ def main():
 
     # =========================
     # 11. ENVIAR POR WHATSAPP
+    #     Se pasa archivo_generado para guardar el estado
+    #     junto al Excel de reporte (.json)
     # =========================
-    enviar_facturas_masivas(lista_envios)
+    enviar_facturas_masivas(
+        lista_envios,
+        ruta_excel_salida=archivo_generado
+    )
 
     print("\n🏆 PROCESO COMPLETADO")
 

@@ -11,6 +11,7 @@ output/
 facturas/
 modules/__pycache__/
 Carga_Salida/
+whatsapp_session
 
 # --- Excel y Archivos Temporales ---
 # Ignora archivos temporales de Excel (como el ~$ESTRUCTURA... que se ve en tu imagen)

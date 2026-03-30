@@ -1,83 +1,161 @@
+import os
 import time
 import random
 from playwright.sync_api import sync_playwright
 from modules.mensaje_loader import cargar_mensaje, formatear_mensaje
+from modules.envio_estado import (
+    inicializar_estado,
+    filtrar_pendientes,
+    marcar_enviado,
+    marcar_fallido,
+    resetear_fallidos,
+    imprimir_resumen,
+)
 
 
 # ─────────────────────────────────────────────
 #  CONFIGURACIÓN ANTIBLOQUEO
 # ─────────────────────────────────────────────
 
-# Pausa aleatoria entre cada envío (segundos)
-PAUSA_MIN = 5
-PAUSA_MAX = 10
+PAUSA_MIN        = 12
+PAUSA_MAX        = 18
+PAUSA_LARGA_CADA = 20
+PAUSA_LARGA_MIN  = 90
+PAUSA_LARGA_MAX  = 110
+RUTA_MENSAJE     = "mensaje_whatsapp.txt"
 
-# Cada cuántos envíos hacer una pausa larga
-PAUSA_LARGA_CADA = 15
-
-# Duración de la pausa larga (segundos)
-PAUSA_LARGA_MIN = 16
-PAUSA_LARGA_MAX = 20
-
-# Ruta del archivo de mensaje
-RUTA_MENSAJE = "mensaje_whatsapp.txt"
-
-# User-Agents reales para rotar
 USER_AGENTS = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+]
+
+# Rutas posibles de Chrome en Windows
+RUTAS_CHROME_WINDOWS = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
+    os.path.expandvars(r"%PROGRAMFILES%\Google\Chrome\Application\chrome.exe"),
+    os.path.expandvars(r"%PROGRAMFILES(X86)%\Google\Chrome\Application\chrome.exe"),
 ]
 
 
-def _pausa_humana(min_seg=0.8, max_seg=2.2):
-    """Pausa corta que simula comportamiento humano entre acciones."""
+# ─────────────────────────────────────────────
+#  DETECTAR CHROME REAL DEL SISTEMA
+# ─────────────────────────────────────────────
+
+def _detectar_chrome():
+    """
+    Devuelve la ruta del Chrome instalado en el sistema.
+    Si no lo encuentra, retorna None (Playwright usará su Chromium).
+    """
+    for ruta in RUTAS_CHROME_WINDOWS:
+        if os.path.exists(ruta):
+            print(f"✅ Chrome encontrado: {ruta}")
+            return ruta
+    print("⚠️  Chrome no encontrado en rutas estándar. Usando Chromium de Playwright.")
+    return None
+
+
+def _lanzar_browser(p):
+    """
+    Lanza el navegador usando Chrome real del sistema si está disponible,
+    con todos los flags necesarios para evitar detección y pantalla completa.
+    """
+    chrome_path = _detectar_chrome()
+
+    args = [
+        "--start-maximized",
+        "--disable-blink-features=AutomationControlled",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        "--disable-popup-blocking",
+    ]
+
+    if chrome_path:
+        # Usar el Chrome REAL instalado en el sistema
+        browser = p.chromium.launch(
+            executable_path=chrome_path,
+            headless=False,
+            args=args,
+            channel=None,
+        )
+    else:
+        # Fallback: Chromium de Playwright
+        browser = p.chromium.launch(
+            headless=False,
+            args=args,
+        )
+
+    return browser
+
+
+# ─────────────────────────────────────────────
+#  HELPERS
+# ─────────────────────────────────────────────
+
+def _pausa_humana(min_seg=0.8, max_seg=1.2):
     time.sleep(random.uniform(min_seg, max_seg))
 
 
 def _escribir_como_humano(caja, texto):
-    """
-    Escribe el texto caracter a caracter con delays variables
-    para simular escritura humana real.
-    """
     for char in texto:
         caja.type(char)
-        time.sleep(random.uniform(0.04, 0.13))
+        time.sleep(random.uniform(0.02, 0.09))
 
 
 def _nueva_linea_whatsapp(page):
-    """Inserta un salto de línea en WhatsApp (Shift+Enter)."""
     page.keyboard.press("Shift+Enter")
     time.sleep(random.uniform(0.1, 0.3))
 
 
-def enviar_facturas_masivas(lista_envios, ruta_mensaje=RUTA_MENSAJE):
+# ─────────────────────────────────────────────
+#  FUNCIÓN PRINCIPAL
+# ─────────────────────────────────────────────
 
-    # ── Cargar plantilla de mensaje ──────────────────────────────────────
+def enviar_facturas_masivas(
+    lista_envios,
+    ruta_excel_salida,
+    ruta_mensaje=RUTA_MENSAJE
+):
+    # ── Cargar plantilla ──────────────────────────────────────────────────
     plantilla_mensaje = cargar_mensaje(ruta_mensaje)
     print(f"📝 Mensaje cargado desde '{ruta_mensaje}'")
 
-    # ── Seleccionar user-agent aleatorio para esta sesión ─────────────────
+    # ── Estado persistente ────────────────────────────────────────────────
+    ruta_estado, estado = inicializar_estado(lista_envios, ruta_excel_salida)
+    pendientes = filtrar_pendientes(lista_envios, estado)
+
+    if not pendientes:
+        print("✅ Todas las facturas ya fueron enviadas.")
+        imprimir_resumen(estado)
+        return
+
+    fallidos_prev = estado.get("fallidos", 0)
+    if fallidos_prev > 0:
+        opcion_retry = input(
+            f"\n⚠️  Hay {fallidos_prev} facturas fallidas de sesión anterior. "
+            "¿Reintentar también estas? (S/N): "
+        )
+        if opcion_retry.strip().upper() == "S":
+            resetear_fallidos(ruta_estado, estado)
+            pendientes = filtrar_pendientes(lista_envios, estado)
+
+    print(f"\n📱 Facturas pendientes: {len(pendientes)}\n")
+
     user_agent = random.choice(USER_AGENTS)
 
     with sync_playwright() as p:
 
-        browser = p.chromium.launch(
-            headless=False,
-            args=[
-                "--start-maximized",
-                "--disable-blink-features=AutomationControlled",  # oculta webdriver
-            ]
-        )
+        browser = _lanzar_browser(p)
 
         context = browser.new_context(
             storage_state="whatsapp_session.json",
             user_agent=user_agent,
-            viewport={"width": 1280, "height": 800},
+            no_viewport=True,
         )
 
-        # Ocultar navigator.webdriver
         context.add_init_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
         )
@@ -86,8 +164,9 @@ def enviar_facturas_masivas(lista_envios, ruta_mensaje=RUTA_MENSAJE):
 
         print("🌐 Abriendo WhatsApp Web...")
         page.goto("https://web.whatsapp.com")
+        page.keyboard.press("F11")
+        time.sleep(0.5)
 
-        # Esperar carga real (chat o QR)
         try:
             page.wait_for_selector("div[role='textbox']", timeout=60000)
         except Exception:
@@ -95,32 +174,27 @@ def enviar_facturas_masivas(lista_envios, ruta_mensaje=RUTA_MENSAJE):
             page.wait_for_selector("div[role='textbox']", timeout=120000)
 
         print("✔ WhatsApp listo\n")
-        print(f"📱 Enviando a {len(lista_envios)} clientes...\n")
 
-        enviados = 0
-        fallidos = []
+        total_sesion = len(pendientes)
 
-        for idx, datos in enumerate(lista_envios, start=1):
+        for idx, datos in enumerate(pendientes, start=1):
 
             telefono = datos["telefono"]
             nombre   = datos["cliente"]
             ruta_pdf = datos["ruta_pdf"]
 
-            print(f"[{idx}/{len(lista_envios)}] 📤 Enviando a {nombre} — {telefono}")
+            print(f"[{idx}/{total_sesion}] 📤 {nombre} — {telefono}")
 
-            # ── Pausa larga periódica (antibloqueo) ──────────────────────
             if idx > 1 and (idx - 1) % PAUSA_LARGA_CADA == 0:
                 pausa_larga = random.randint(PAUSA_LARGA_MIN, PAUSA_LARGA_MAX)
-                print(f"\n⏳ Pausa antibloqueo: {pausa_larga}s (~{pausa_larga//60} min)...\n")
+                print(f"\n⏳ Pausa antibloqueo: {pausa_larga}s (~{pausa_larga // 60} min)...\n")
                 time.sleep(pausa_larga)
 
             try:
-                # ── Abrir chat directo ────────────────────────────────────
                 page.goto(f"https://web.whatsapp.com/send?phone={telefono}")
                 page.wait_for_selector("div[role='textbox']", timeout=60000)
                 _pausa_humana(2, 4)
 
-                # ── Construir mensaje con nombre real ─────────────────────
                 mensaje = formatear_mensaje(plantilla_mensaje, nombre)
                 lineas  = mensaje.split("\n")
 
@@ -128,7 +202,6 @@ def enviar_facturas_masivas(lista_envios, ruta_mensaje=RUTA_MENSAJE):
                 caja.click()
                 _pausa_humana(0.5, 1.2)
 
-                # Escribir línea a línea simulando tecleo humano
                 for i, linea in enumerate(lineas):
                     _escribir_como_humano(caja, linea)
                     if i < len(lineas) - 1:
@@ -136,7 +209,6 @@ def enviar_facturas_masivas(lista_envios, ruta_mensaje=RUTA_MENSAJE):
 
                 _pausa_humana(1, 2)
 
-                # ── Adjuntar PDF ──────────────────────────────────────────
                 page.locator("span[data-icon='plus-rounded']").click()
                 _pausa_humana(1, 2)
 
@@ -146,37 +218,32 @@ def enviar_facturas_masivas(lista_envios, ruta_mensaje=RUTA_MENSAJE):
                 file_chooser = fc.value
                 file_chooser.set_files(ruta_pdf)
 
-                # Esperar vista previa del PDF
                 page.wait_for_selector(
                     "span[data-icon='wds-ic-send-filled']",
                     timeout=60000
                 )
                 _pausa_humana(1.5, 3)
 
-                # ── Enviar ────────────────────────────────────────────────
                 page.keyboard.press("Enter")
-                enviados += 1
-                print(f"   ✅ Enviado correctamente")
 
-                # ── Pausa entre envíos (antibloqueo) ──────────────────────
+                marcar_enviado(ruta_estado, estado, telefono)
+                print(f"   ✅ Enviado ({estado['enviados']}/{estado['total']})")
+
                 pausa = random.randint(PAUSA_MIN, PAUSA_MAX)
-                print(f"   ⏱ Esperando {pausa}s antes del siguiente...")
+                print(f"   ⏱  Esperando {pausa}s...")
                 time.sleep(pausa)
 
             except Exception as e:
+                marcar_fallido(ruta_estado, estado, telefono, e)
                 print(f"   ❌ Error: {e}")
-                fallidos.append({"telefono": telefono, "cliente": nombre, "error": str(e)})
-                # Pausa extra tras un error antes de continuar
                 time.sleep(random.randint(10, 20))
 
-        # ── Resumen final ─────────────────────────────────────────────────
-        print(f"\n🎉 Envío finalizado")
-        print(f"   ✅ Enviados : {enviados}")
-        print(f"   ❌ Fallidos : {len(fallidos)}")
-
-        if fallidos:
-            print("\n📋 Detalle de fallidos:")
-            for f in fallidos:
-                print(f"   • {f['cliente']} ({f['telefono']}): {f['error']}")
-
         browser.close()
+
+    imprimir_resumen(estado)
+
+    if estado["pendientes"] == 0 and estado["fallidos"] == 0:
+        print("\n🏆 Todos los envíos completados exitosamente.")
+    elif estado["fallidos"] > 0:
+        print(f"\n⚠️  {estado['fallidos']} facturas fallidas. "
+              "Vuelve a ejecutar el programa para reintentarlas.")
