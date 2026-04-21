@@ -83,7 +83,7 @@ if exist "assets" xcopy /E /I /Y "assets" "dist\MegaRapido_Facturacion\assets" >
 
 if exist "mensaje_whatsapp.txt" copy /Y "mensaje_whatsapp.txt" "dist\MegaRapido_Facturacion\" >nul
 if exist "config.ini"           copy /Y "config.ini"           "dist\MegaRapido_Facturacion\" >nul
-if exist "whatsapp_session.json" copy /Y "whatsapp_session.json" "dist\MegaRapido_Facturacion\" >nul
+:: La sesion de WhatsApp se mantiene local para no publicar datos sensibles.
 
 :: Crear carpetas necesarias en el dist
 if not exist "dist\MegaRapido_Facturacion\output\reportes"  mkdir "dist\MegaRapido_Facturacion\output\reportes"

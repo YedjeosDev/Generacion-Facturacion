@@ -28,7 +28,7 @@ class SistemaFacturacion(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("Sistema de Facturación — Mega Rápido")
+        self.title("Sistema de Facturación — TuEmpresa.com")
         self.geometry("1200x780")
         self.minsize(760, 500)       # mínimo más pequeño — el scroll hace el resto
         self.configure(fg_color=FONDO)
@@ -850,11 +850,20 @@ class SistemaFacturacion(ctk.CTk):
                         headless=False,
                         args=args_browser,
                     )
-                context = browser.new_context(
-                    storage_state="whatsapp_session.json",
-                    user_agent=random.choice(user_agents),
-                    no_viewport=True,
-                )
+                session_path = "whatsapp_session.json"
+                context_kwargs = {
+                    "user_agent": random.choice(user_agents),
+                    "no_viewport": True,
+                }
+                if os.path.exists(session_path):
+                    context_kwargs["storage_state"] = session_path
+                else:
+                    self.after(0, lambda: self.lbl_estado_envio.configure(
+                        text="Sesion WhatsApp no encontrada; se abrira una nueva.",
+                        text_color=AMARILLO,
+                    ))
+
+                context = browser.new_context(**context_kwargs)
                 context.add_init_script(
                     "Object.defineProperty(navigator,'webdriver',{get:()=>undefined})"
                 )
@@ -866,6 +875,12 @@ class SistemaFacturacion(ctk.CTk):
                     page.wait_for_selector("div[role='textbox']", timeout=60000)
                 except Exception:
                     page.wait_for_selector("div[role='textbox']", timeout=120000)
+
+                # Guardar estado de sesión para reuso en futuras ejecuciones
+                try:
+                    context.storage_state(path=session_path)
+                except Exception:
+                    pass
 
                 for idx, datos in enumerate(pendientes, 1):
                     telefono = datos["telefono"]
@@ -888,16 +903,29 @@ class SistemaFacturacion(ctk.CTk):
                         time.sleep(random.uniform(2, 4))
 
                         mensaje = formatear_mensaje(plantilla, nombre)
-                        lineas  = mensaje.split("\n")
                         caja = page.locator("div[role='textbox']").last
                         caja.click()
 
-                        for i, linea in enumerate(lineas):
-                            for char in linea:
-                                caja.type(char)
-                                time.sleep(random.uniform(0.04, 0.12))
-                            if i < len(lineas) - 1:
-                                page.keyboard.press("Shift+Enter")
+                        # Intentar pegar el mensaje de forma rápida usando JS
+                        pasted = False
+                        try:
+                            caja.evaluate("(el, txt) => { el.innerText = txt; el.dispatchEvent(new InputEvent('input', {bubbles:true})); }", mensaje)
+                            # Verificar
+                            contenido = caja.evaluate("el => el.innerText")
+                            if contenido and contenido.strip():
+                                pasted = True
+                        except Exception:
+                            pasted = False
+
+                        if not pasted:
+                            # Fallback: tipear como humano si no quedó pegado
+                            lineas  = mensaje.split("\n")
+                            for i, linea in enumerate(lineas):
+                                for char in linea:
+                                    caja.type(char)
+                                    time.sleep(random.uniform(0.04, 0.12))
+                                if i < len(lineas) - 1:
+                                    page.keyboard.press("Shift+Enter")
 
                         time.sleep(random.uniform(1, 2))
                         page.locator("span[data-icon='plus-rounded']").click()

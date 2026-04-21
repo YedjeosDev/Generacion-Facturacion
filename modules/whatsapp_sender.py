@@ -95,19 +95,32 @@ def _lanzar_browser(p):
 #  HELPERS
 # ─────────────────────────────────────────────
 
-def _pausa_humana(min_seg=0.8, max_seg=1.2):
+def _pausa_humana(min_seg=0.5, max_seg=1.2):
     time.sleep(random.uniform(min_seg, max_seg))
 
 
 def _escribir_como_humano(caja, texto):
     for char in texto:
         caja.type(char)
-        time.sleep(random.uniform(0.02, 0.09))
+        time.sleep(random.uniform(0.01, 0.05))
 
 
 def _nueva_linea_whatsapp(page):
     page.keyboard.press("Shift+Enter")
-    time.sleep(random.uniform(0.1, 0.3))
+    time.sleep(random.uniform(0.1, 0.2))
+
+
+def _pegar_texto_rapido(caja, texto):
+    """
+    Inserta el texto en el elemento contenteditable usando JS para acelerar
+    el proceso (más rápido que tipear carácter a carácter).
+    """
+    try:
+        # Usar evaluate sobre el locator para setear innerText y disparar evento input
+        caja.evaluate("(el, txt) => { el.innerText = txt; el.dispatchEvent(new InputEvent('input', {bubbles:true})); }", texto)
+    except Exception:
+        # Fallback al tipeo humano si evaluate falla
+        _escribir_como_humano(caja, texto)
 
 
 # ─────────────────────────────────────────────
@@ -150,11 +163,17 @@ def enviar_facturas_masivas(
 
         browser = _lanzar_browser(p)
 
-        context = browser.new_context(
-            storage_state="whatsapp_session.json",
-            user_agent=user_agent,
-            no_viewport=True,
-        )
+        session_path = "whatsapp_session.json"
+        context_kwargs = {
+            "user_agent": user_agent,
+            "no_viewport": True,
+        }
+        if os.path.exists(session_path):
+            context_kwargs["storage_state"] = session_path
+        else:
+            print("WARNING: no se encontro whatsapp_session.json. Se abrira una sesion nueva.")
+
+        context = browser.new_context(**context_kwargs)
 
         context.add_init_script(
             "Object.defineProperty(navigator, 'webdriver', {get: () => undefined})"
@@ -172,6 +191,13 @@ def enviar_facturas_masivas(
         except Exception:
             print("⚠️  Escanea el QR si aparece...")
             page.wait_for_selector("div[role='textbox']", timeout=120000)
+
+        # Guardar el estado de la sesión tras el inicio exitoso
+        try:
+            context.storage_state(path=session_path)
+            print(f"🔒 Estado de sesión guardado en '{session_path}'")
+        except Exception:
+            pass
 
         print("✔ WhatsApp listo\n")
 
@@ -196,16 +222,26 @@ def enviar_facturas_masivas(
                 _pausa_humana(2, 4)
 
                 mensaje = formatear_mensaje(plantilla_mensaje, nombre)
-                lineas  = mensaje.split("\n")
-
                 caja = page.locator("div[role='textbox']").last
                 caja.click()
-                _pausa_humana(0.5, 1.2)
+                _pausa_humana(0.2, 0.6)
 
-                for i, linea in enumerate(lineas):
-                    _escribir_como_humano(caja, linea)
-                    if i < len(lineas) - 1:
-                        _nueva_linea_whatsapp(page)
+                # Insertar todo el mensaje de forma rápida (evitar tipear carácter a carácter)
+                _pegar_texto_rapido(caja, mensaje)
+
+                # Verificar que el texto quedó en la caja; si no, fallback a tipeo
+                try:
+                    contenido = caja.evaluate("el => el.innerText")
+                except Exception:
+                    contenido = ""
+
+                if not contenido or contenido.strip() == "":
+                    # Fallback: tipear como humano (más fiable)
+                    lineas = mensaje.split("\n")
+                    for i, linea in enumerate(lineas):
+                        _escribir_como_humano(caja, linea)
+                        if i < len(lineas) - 1:
+                            _nueva_linea_whatsapp(page)
 
                 _pausa_humana(1, 2)
 

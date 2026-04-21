@@ -1,28 +1,30 @@
-# --- Python ---
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
+*.pyo
+*.pyd
 .venv/
 venv/
 ENV/
+FACTURACION/
 
-# --- Salidas del programa (Evita subir facturas generadas) ---
+# App outputs and local data
+build/
+dist/
 output/
-facturas/
-modules/__pycache__/
 Carga_Salida/
-whatsapp_session
+data/consecutivo.txt
+whatsapp_session.json
+whatsapp_session/
+*.exe
+*.rar
+*.zip
 
-# --- Excel y Archivos Temporales ---
-# Ignora archivos temporales de Excel (como el ~$ESTRUCTURA... que se ve en tu imagen)
+# Temporary files
 ~$*.xlsx
 *.xlsx.tmp
 
-# --- Configuración y Datos locales ---
-# Si config.ini tiene contraseñas o rutas locales, descomenta la siguiente línea:
-# config.ini
-data/consecutivo.txt
-
-# --- Sistema Operativo ---
+# OS files
 .DS_Store
 Thumbs.db
+
