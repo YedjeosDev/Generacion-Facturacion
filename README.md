@@ -1,9 +1,11 @@
-# Mega Rapido Facturacion
+# NexoFactura
 
 Sistema de facturacion de escritorio para generar PDFs, controlar consecutivos y enviar comprobantes por WhatsApp Web desde una interfaz moderna y visual.
 
+> La marca, el nombre comercial y el logo usados en este repositorio son ficticios para proteger la privacidad del proyecto.
+
 <p align="center">
-  <img src="./assets/logo.png" alt="Mega Rapido Facturacion" width="120" />
+  <img src="./assets/logo.png" alt="NexoFactura" width="140" />
 </p>
 
 <p align="center">
@@ -116,7 +118,7 @@ build_exe.bat
 
 ## Notas
 
-- The app uses a local `config.ini` with paths and billing defaults.
-- Generated PDFs are stored under `output/FACTURAS/`.
-- Generated Excel reports are stored under `output/reportes/`.
-- WhatsApp sending depends on a logged-in browser session and WhatsApp Web.
+- La app usa un `config.ini` local con rutas y valores de facturacion.
+- Los PDFs generados se guardan en `output/FACTURAS/`.
+- Los reportes Excel generados se guardan en `output/reportes/`.
+- El envio por WhatsApp depende de una sesion iniciada en WhatsApp Web.

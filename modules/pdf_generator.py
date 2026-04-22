@@ -7,8 +7,11 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
 from datetime import timedelta
 
-from reportlab.platypus import Image
-import os
+
+NOMBRE_EMPRESA = "NexoFactura S.A.S."
+DIRECCION_EMPRESA = "Calle 00 #00-00"
+CIUDAD_EMPRESA = "Ciudad Central"
+TELEFONO_EMPRESA = "300 000 0000"
 
 
 def generar_pdf(ruta_pdf, datos):
@@ -26,27 +29,34 @@ def generar_pdf(ruta_pdf, datos):
     elementos = []
 
     # =========================
-    # ENCABEZADO CON LOGO
+    # ENCABEZADO CON LOGO FICTICIO
     # =========================
 
-    logo_path = "assets/logo.png"
-
-    logo = Image(logo_path, width=70, height=50)
+    logo_emblem = Paragraph(
+        "<font color='white'><b>NF</b></font>",
+        styles["Normal"]
+    )
 
     empresa_texto = Paragraph(
-        "<b>MEGARAPIDO</b><br/>"
-        "Calle 11b #11-30<br/>"
-        "Barrio las flores<br/>"
-        "Tel: 3025142338",
+        f"<b>{NOMBRE_EMPRESA}</b><br/>"
+        f"{DIRECCION_EMPRESA}<br/>"
+        f"{CIUDAD_EMPRESA}<br/>"
+        f"Tel: {TELEFONO_EMPRESA}",
         styles["Normal"]
     )
 
     empresa_bloque = Table(
-        [[logo, empresa_texto]],
-        colWidths=[80, 270]
+        [[logo_emblem, empresa_texto]],
+        colWidths=[80, 270],
+        rowHeights=[50]
     )
 
     empresa_bloque.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, 0), colors.HexColor("#2F5BFF")),
+        ("TEXTCOLOR", (0, 0), (0, 0), colors.white),
+        ("FONTNAME", (0, 0), (0, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (0, 0), 20),
+        ("ALIGN", (0, 0), (0, 0), "CENTER"),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
     ]))
 
@@ -177,7 +187,7 @@ def generar_pdf(ruta_pdf, datos):
     # FIRMA IZQUIERDA
     # =========================
     firma = Paragraph(
-        "Mega rápido<br/><b>Firma</b>",
+        f"{NOMBRE_EMPRESA}<br/><b>Firma</b>",
         styles["Normal"]
     )
 

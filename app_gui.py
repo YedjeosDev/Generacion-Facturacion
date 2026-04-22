@@ -28,7 +28,7 @@ class SistemaFacturacion(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        self.title("Sistema de Facturación — TuEmpresa.com")
+        self.title("Sistema de Facturación — NexoFactura")
         self.geometry("1200x780")
         self.minsize(760, 500)       # mínimo más pequeño — el scroll hace el resto
         self.configure(fg_color=FONDO)
@@ -59,7 +59,7 @@ class SistemaFacturacion(ctk.CTk):
         logo_frame.pack(fill="x")
         logo_frame.pack_propagate(False)
         ctk.CTkLabel(
-            logo_frame, text="⚡ MEGA\nRÁPIDO",
+            logo_frame, text="NF\nNEXOFACTURA",
             font=ctk.CTkFont("Courier New", 18, "bold"),
             text_color=TEXTO_BLANCO
         ).pack(expand=True)
@@ -433,7 +433,7 @@ class SistemaFacturacion(ctk.CTk):
             ("Prefijo de factura",     "INV"),
             ("Días vencimiento",       "6"),
             ("Moneda",                 "COP"),
-            ("Empresa",                "Mega rápido"),
+            ("Empresa",                "NexoFactura S.A.S."),
             ("Ruta salida facturas",   "E:\\YEDJEOS\\MIRANDA\\output\\FACTURAS"),
             ("Ruta Excel salida",      "output/reportes"),
             ("Ruta consecutivo",       "E:\\YEDJEOS\\MIRANDA\\data\\consecutivo.txt"),

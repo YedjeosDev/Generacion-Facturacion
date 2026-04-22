@@ -1,10 +1,10 @@
 @echo off
 chcp 65001 >nul
-title Compilando Sistema de Facturación — Mega Rápido
+title Compilando Sistema de Facturación — NexoFactura
 
 echo.
 echo ╔══════════════════════════════════════════════════╗
-echo ║   BUILD — Sistema de Facturación Mega Rápido    ║
+echo ║   BUILD — Sistema de Facturación NexoFactura    ║
 echo ╚══════════════════════════════════════════════════╝
 echo.
 
@@ -44,7 +44,7 @@ pyinstaller ^
     --noconfirm ^
     --onedir ^
     --windowed ^
-    --name "MegaRapido_Facturacion" ^
+    --name "NexoFactura" ^
     --icon "assets\logo.ico" ^
     --add-data "assets;assets" ^
     --add-data "modules;modules" ^
@@ -78,20 +78,20 @@ if errorlevel 1 (
 echo.
 echo Copiando archivos al directorio dist...
 
-if not exist "dist\MegaRapido_Facturacion\assets" mkdir "dist\MegaRapido_Facturacion\assets"
-if exist "assets" xcopy /E /I /Y "assets" "dist\MegaRapido_Facturacion\assets" >nul
+if not exist "dist\NexoFactura\assets" mkdir "dist\NexoFactura\assets"
+if exist "assets" xcopy /E /I /Y "assets" "dist\NexoFactura\assets" >nul
 
-if exist "mensaje_whatsapp.txt" copy /Y "mensaje_whatsapp.txt" "dist\MegaRapido_Facturacion\" >nul
-if exist "config.ini"           copy /Y "config.ini"           "dist\MegaRapido_Facturacion\" >nul
+if exist "mensaje_whatsapp.txt" copy /Y "mensaje_whatsapp.txt" "dist\NexoFactura\" >nul
+if exist "config.ini"           copy /Y "config.ini"           "dist\NexoFactura\" >nul
 :: La sesion de WhatsApp se mantiene local para no publicar datos sensibles.
 
 :: Crear carpetas necesarias en el dist
-if not exist "dist\MegaRapido_Facturacion\output\reportes"  mkdir "dist\MegaRapido_Facturacion\output\reportes"
-if not exist "dist\MegaRapido_Facturacion\data"             mkdir "dist\MegaRapido_Facturacion\data"
+if not exist "dist\NexoFactura\output\reportes"  mkdir "dist\NexoFactura\output\reportes"
+if not exist "dist\NexoFactura\data"             mkdir "dist\NexoFactura\data"
 
 :: ─── 7. Crear data\consecutivo.txt si no existe ──────────────────────────────
-if not exist "dist\MegaRapido_Facturacion\data\consecutivo.txt" (
-    echo 0 > "dist\MegaRapido_Facturacion\data\consecutivo.txt"
+if not exist "dist\NexoFactura\data\consecutivo.txt" (
+    echo 0 > "dist\NexoFactura\data\consecutivo.txt"
 )
 
 echo.
@@ -99,11 +99,11 @@ echo ╔════════════════════════
 echo ║   COMPILACION EXITOSA                           ║
 echo ║                                                  ║
 echo ║   Ejecutable en:                                 ║
-echo ║   dist\MegaRapido_Facturacion\                   ║
-echo ║   MegaRapido_Facturacion.exe                     ║
+echo ║   dist\NexoFactura\                   ║
+echo ║   NexoFactura.exe                     ║
 echo ╚══════════════════════════════════════════════════╝
 echo.
-echo Puedes comprimir la carpeta dist\MegaRapido_Facturacion\
+echo Puedes comprimir la carpeta dist\NexoFactura\
 echo y entregarla a otro PC. No requiere instalar Python.
 echo.
 pause
